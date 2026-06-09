@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Mood Board</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=IBM+Plex+Mono:wght@400;600&family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0c1220;
+      --bg-overlay: transparent;
+      --text: #e8edf5;
+      --text-muted: rgba(232, 237, 245, 0.65);
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.35);
+      --surface: rgba(255, 255, 255, 0.06);
+      --surface-border: rgba(255, 255, 255, 0.12);
+      --radius: 4px;
+      --font-display: 'IBM Plex Mono', monospace;
+      --font-body: 'IBM Plex Mono', monospace;
+      --layout-align: center;
+      --layout-max-width: 920px;
+      --layout-gap: 2rem;
+      --title-size: clamp(2rem, 5vw, 3.2rem);
+      --title-weight: 600;
+      --title-style: normal;
+      --title-spacing: 0.08em;
+      --title-transform: uppercase;
+      --player-tilt: 0deg;
+      --player-scale: 1;
+      --btn-radius: 4px;
+      --btn-style: uppercase;
+      --grain-opacity: 0;
+      --rain-opacity: 0;
+      --scan-opacity: 0;
+      --orb-opacity: 0;
+      --transition-speed: 0.85s;
+    }
+
+    html, body {
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body {
+      font-family: var(--font-body);
+      color: var(--text);
+      background: var(--bg);
+      transition:
+        background var(--transition-speed) cubic-bezier(0.4, 0, 0.2, 1),
+        color var(--transition-speed) ease,
+        font-family var(--transition-speed) ease;
+    }
+
+    /* Ambient layers */
+    .ambient {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .ambient__gradient {
+      position: absolute;
+      inset: 0;
+      background: var(--bg-overlay);
+      transition: background var(--transition-speed) ease;
+    }
+
+    .ambient__grain {
+      position: absolute;
+      inset: -50%;
+      opacity: var(--grain-opacity);
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+      transition: opacity var(--transition-speed) ease;
+    }
+
+    .ambient__grid {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      transition: opacity var(--transition-speed) ease;
+    }
+
+    body[data-mood="focused"] .ambient__grid { opacity: 1; }
+
+    .ambient__orbs {
+      position: absolute;
+      inset: 0;
+      opacity: var(--orb-opacity);
+      transition: opacity var(--transition-speed) ease;
+    }
+
+    .ambient__orbs::before,
+    .ambient__orbs::after {
+      content: '';
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      animation: floatOrb 12s ease-in-out infinite alternate;
+    }
+
+    .ambient__orbs::before {
+      width: 45vw;
+      height: 45vw;
+      top: -10%;
+      left: -5%;
+      background: #c4b5fd;
+    }
+
+    .ambient__orbs::after {
+      width: 40vw;
+      height: 40vw;
+      bottom: -15%;
+      right: -10%;
+      background: #86efac;
+      animation-delay: -6s;
+    }
+
+    @keyframes floatOrb {
+      from { transform: translate(0, 0) scale(1); }
+      to { transform: translate(4vw, 3vh) scale(1.08); }
+    }
+
+    .ambient__scanlines {
+      position: absolute;
+      inset: 0;
+      opacity: var(--scan-opacity);
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.15) 2px,
+        rgba(0, 0, 0, 0.15) 4px
+      );
+      transition: opacity var(--transition-speed) ease;
+    }
+
+    .ambient__rain {
+      position: absolute;
+      inset: 0;
+      opacity: var(--rain-opacity);
+      transition: opacity var(--transition-speed) ease;
+      overflow: hidden;
+    }
+
+    .ambient__rain span {
+      position: absolute;
+      top: -20vh;
+      width: 1px;
+      height: 18vh;
+      background: linear-gradient(transparent, rgba(174, 198, 220, 0.35));
+      animation: rainFall linear infinite;
+    }
+
+    @keyframes rainFall {
+      to { transform: translateY(120vh); }
+    }
+
+    /* Layout */
+    .page {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: var(--layout-align);
+      justify-content: center;
+      padding: clamp(1.5rem, 4vw, 3rem);
+      gap: var(--layout-gap);
+      max-width: var(--layout-max-width);
+      margin: 0 auto;
+      transition:
+        align-items var(--transition-speed) cubic-bezier(0.4, 0, 0.2, 1),
+        max-width var(--transition-speed) ease,
+        gap var(--transition-speed) ease,
+        padding var(--transition-speed) ease;
+    }
+
+    .header {
+      text-align: center;
+      width: 100%;
+      transition: text-align var(--transition-speed) ease;
+    }
+
+    .eyebrow {
+      font-size: 0.75rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.75rem;
+      transition: color var(--transition-speed) ease, letter-spacing var(--transition-speed) ease;
+    }
+
+    .title {
+      font-family: var(--font-display);
+      font-size: var(--title-size);
+      font-weight: var(--title-weight);
+      font-style: var(--title-style);
+      letter-spacing: var(--title-spacing);
+      text-transform: var(--title-transform);
+      line-height: 1.05;
+      transition:
+        font-family var(--transition-speed) ease,
+        font-size var(--transition-speed) ease,
+        font-weight var(--transition-speed) ease,
+        font-style var(--transition-speed) ease,
+        letter-spacing var(--transition-speed) ease,
+        text-transform var(--transition-speed) ease,
+        color var(--transition-speed) ease;
+    }
+
+    .subtitle {
+      margin-top: 1rem;
+      font-size: clamp(0.95rem, 2vw, 1.15rem);
+      color: var(--text-muted);
+      max-width: 36ch;
+      margin-inline: auto;
+      line-height: 1.6;
+      transition: color var(--transition-speed) ease, font-style var(--transition-speed) ease;
+    }
+
+    /* Mood buttons */
+    .mood-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      justify-content: center;
+      width: 100%;
+      transition: justify-content var(--transition-speed) ease, gap var(--transition-speed) ease;
+    }
+
+    .mood-btn {
+      position: relative;
+      border: 2px solid var(--surface-border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: var(--btn-style);
+      padding: 0.85rem 1.4rem;
+      border-radius: var(--btn-radius);
+      cursor: pointer;
+      overflow: hidden;
+      transition:
+        background var(--transition-speed) ease,
+        border-color var(--transition-speed) ease,
+        color var(--transition-speed) ease,
+        transform 0.3s ease,
+        box-shadow var(--transition-speed) ease,
+        border-radius var(--transition-speed) ease,
+        font-family var(--transition-speed) ease;
+    }
+
+    .mood-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .mood-btn span {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .mood-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px var(--accent-glow);
+    }
+
+    .mood-btn.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent), 0 12px 32px var(--accent-glow);
+    }
+
+    .mood-btn.active::before {
+      opacity: 0.18;
+    }
+
+    .mood-btn .icon {
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+
+    /* Player card */
+    .player-card {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: var(--radius);
+      padding: clamp(0.75rem, 2vw, 1.25rem);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25);
+      transform: rotate(var(--player-tilt)) scale(var(--player-scale));
+      transition:
+        background var(--transition-speed) ease,
+        border-color var(--transition-speed) ease,
+        border-radius var(--transition-speed) ease,
+        transform var(--transition-speed) cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow var(--transition-speed) ease;
+    }
+
+    .player-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.75rem;
+      transition: color var(--transition-speed) ease;
+    }
+
+    .player-wrap {
+      position: relative;
+      width: 100%;
+      padding-bottom: 56.25%;
+      border-radius: calc(var(--radius) - 2px);
+      overflow: hidden;
+      background: #000;
+      transition: border-radius var(--transition-speed) ease;
+    }
+
+    .player-wrap iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      opacity: 1;
+      transition: opacity 0.5s ease;
+    }
+
+    .player-wrap iframe.loading {
+      opacity: 0;
+    }
+
+    .now-playing {
+      margin-top: 0.85rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-style: italic;
+      transition: color var(--transition-speed) ease, font-style var(--transition-speed) ease;
+    }
+
+    /* ─── FOCUSED ─── */
+    body[data-mood="focused"] {
+      --bg: #0a0e17;
+      --bg-overlay: radial-gradient(ellipse at 20% 0%, rgba(56, 189, 248, 0.08) 0%, transparent 55%);
+      --text: #e2e8f0;
+      --text-muted: rgba(148, 163, 184, 0.9);
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.3);
+      --surface: rgba(15, 23, 42, 0.85);
+      --surface-border: rgba(56, 189, 248, 0.25);
+      --radius: 6px;
+      --font-display: 'IBM Plex Mono', monospace;
+      --font-body: 'IBM Plex Mono', monospace;
+      --layout-align: stretch;
+      --layout-max-width: 880px;
+      --layout-gap: 1.75rem;
+      --title-size: clamp(1.6rem, 4vw, 2.4rem);
+      --title-weight: 600;
+      --title-style: normal;
+      --title-spacing: 0.12em;
+      --title-transform: uppercase;
+      --player-tilt: 0deg;
+      --player-scale: 1;
+      --btn-radius: 4px;
+      --btn-style: uppercase;
+      --grain-opacity: 0.04;
+    }
+
+    body[data-mood="focused"] .header { text-align: left; }
+    body[data-mood="focused"] .mood-picker { justify-content: flex-start; }
+    body[data-mood="focused"] .subtitle { margin-inline: 0; font-style: normal; }
+
+    /* ─── CHILL ─── */
+    body[data-mood="chill"] {
+      --bg: #1a1428;
+      --bg-overlay: linear-gradient(135deg, rgba(196, 181, 253, 0.35) 0%, rgba(134, 239, 172, 0.2) 45%, rgba(253, 186, 116, 0.25) 100%);
+      --text: #faf5ff;
+      --text-muted: rgba(237, 233, 254, 0.75);
+      --accent: #a78bfa;
+      --accent-glow: rgba(167, 139, 250, 0.4);
+      --surface: rgba(255, 255, 255, 0.12);
+      --surface-border: rgba(255, 255, 255, 0.22);
+      --radius: 28px;
+      --font-display: 'Quicksand', sans-serif;
+      --font-body: 'Quicksand', sans-serif;
+      --layout-align: center;
+      --layout-max-width: 760px;
+      --layout-gap: 2.5rem;
+      --title-size: clamp(2.4rem, 6vw, 4rem);
+      --title-weight: 700;
+      --title-style: normal;
+      --title-spacing: -0.02em;
+      --title-transform: none;
+      --player-tilt: -1.5deg;
+      --player-scale: 1.02;
+      --btn-radius: 999px;
+      --btn-style: none;
+      --orb-opacity: 0.55;
+    }
+
+    body[data-mood="chill"] .eyebrow { letter-spacing: 0.15em; }
+    body[data-mood="chill"] .mood-btn { font-weight: 700; }
+
+    /* ─── HYPE ─── */
+    body[data-mood="hype"] {
+      --bg: #0d0208;
+      --bg-overlay:
+        linear-gradient(125deg, rgba(255, 0, 80, 0.25) 0%, transparent 40%),
+        linear-gradient(305deg, rgba(255, 140, 0, 0.2) 0%, transparent 45%),
+        radial-gradient(circle at 50% 120%, rgba(255, 0, 128, 0.3), transparent 50%);
+      --text: #fff5f0;
+      --text-muted: rgba(255, 200, 180, 0.7);
+      --accent: #ff3366;
+      --accent-glow: rgba(255, 51, 102, 0.55);
+      --surface: rgba(20, 0, 10, 0.75);
+      --surface-border: rgba(255, 51, 102, 0.5);
+      --radius: 2px;
+      --font-display: 'Bebas Neue', 'Archivo Black', sans-serif;
+      --font-body: 'Archivo Black', sans-serif;
+      --layout-align: flex-end;
+      --layout-max-width: 1000px;
+      --layout-gap: 1.5rem;
+      --title-size: clamp(3.5rem, 12vw, 7rem);
+      --title-weight: 400;
+      --title-style: normal;
+      --title-spacing: 0.04em;
+      --title-transform: uppercase;
+      --player-tilt: 2deg;
+      --player-scale: 1.04;
+      --btn-radius: 0;
+      --btn-style: uppercase;
+      --scan-opacity: 0.6;
+      --grain-opacity: 0.08;
+    }
+
+    body[data-mood="hype"] .page {
+      padding-right: clamp(2rem, 8vw, 6rem);
+    }
+
+    body[data-mood="hype"] .header { text-align: right; }
+    body[data-mood="hype"] .subtitle { margin-inline: 0 0; margin-left: auto; text-align: right; }
+    body[data-mood="hype"] .mood-picker { justify-content: flex-end; }
+    body[data-mood="hype"] .title {
+      background: linear-gradient(90deg, #ff3366, #ff8c00, #ff3366);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: hypeShimmer 3s linear infinite;
+    }
+
+    @keyframes hypeShimmer {
+      to { background-position: 200% center; }
+    }
+
+    body[data-mood="hype"] .mood-btn {
+      border-width: 3px;
+      clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    }
+
+    body[data-mood="hype"] .player-card {
+      border-width: 2px;
+      box-shadow:
+        0 0 40px rgba(255, 51, 102, 0.3),
+        inset 0 0 60px rgba(255, 51, 102, 0.05);
+    }
+
+    /* ─── SAD ─── */
+    body[data-mood="sad"] {
+      --bg: #121820;
+      --bg-overlay:
+        radial-gradient(ellipse at 50% 0%, rgba(100, 130, 160, 0.15) 0%, transparent 60%),
+        radial-gradient(ellipse at 50% 100%, rgba(0, 0, 0, 0.5) 0%, transparent 70%);
+      --text: #b8c5d4;
+      --text-muted: rgba(140, 160, 180, 0.75);
+      --accent: #7a9cb8;
+      --accent-glow: rgba(122, 156, 184, 0.25);
+      --surface: rgba(18, 28, 38, 0.6);
+      --surface-border: rgba(122, 156, 184, 0.2);
+      --radius: 12px;
+      --font-display: 'Cormorant Garamond', Georgia, serif;
+      --font-body: 'Cormorant Garamond', Georgia, serif;
+      --layout-align: center;
+      --layout-max-width: 520px;
+      --layout-gap: 3rem;
+      --title-size: clamp(2.2rem, 5vw, 3.5rem);
+      --title-weight: 400;
+      --title-style: italic;
+      --title-spacing: 0.02em;
+      --title-transform: none;
+      --player-tilt: 0deg;
+      --player-scale: 0.98;
+      --btn-radius: 8px;
+      --btn-style: none;
+      --rain-opacity: 0.7;
+      --grain-opacity: 0.06;
+      --transition-speed: 1.2s;
+    }
+
+    body[data-mood="sad"] .eyebrow {
+      letter-spacing: 0.35em;
+      font-style: italic;
+    }
+
+    body[data-mood="sad"] .subtitle {
+      font-style: italic;
+      line-height: 1.8;
+    }
+
+    body[data-mood="sad"] .mood-btn {
+      font-weight: 400;
+      font-style: italic;
+      letter-spacing: 0.04em;
+    }
+
+    body[data-mood="sad"] .player-card {
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.45);
+    }
+
+    body[data-mood="sad"] .now-playing {
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      body[data-mood="hype"] .page { padding-right: 1.5rem; align-items: center; }
+      body[data-mood="hype"] .header,
+      body[data-mood="hype"] .subtitle,
+      body[data-mood="hype"] .mood-picker { text-align: center; justify-content: center; }
+      body[data-mood="focused"] .header { text-align: center; }
+      body[data-mood="focused"] .mood-picker { justify-content: center; }
+    }
+  </style>
+</head>
+<body data-mood="focused">
+  <div class="ambient" aria-hidden="true">
+    <div class="ambient__gradient"></div>
+    <div class="ambient__grain"></div>
+    <div class="ambient__grid"></div>
+    <div class="ambient__orbs"></div>
+    <div class="ambient__scanlines"></div>
+    <div class="ambient__rain" id="rain"></div>
+  </div>
+
+  <main class="page">
+    <header class="header">
+      <p class="eyebrow" id="eyebrow">Set your atmosphere</p>
+      <h1 class="title" id="title">Mood Board</h1>
+      <p class="subtitle" id="subtitle">Choose a mood and let the room reshape around you — color, typography, layout, and sound.</p>
+    </header>
+
+    <nav class="mood-picker" aria-label="Mood selection">
+      <button class="mood-btn active" data-mood="focused" aria-pressed="true">
+        <span><span class="icon">◈</span> Focused</span>
+      </button>
+      <button class="mood-btn" data-mood="chill" aria-pressed="false">
+        <span><span class="icon">☁</span> Chill</span>
+      </button>
+      <button class="mood-btn" data-mood="hype" aria-pressed="false">
+        <span><span class="icon">⚡</span> Hype</span>
+      </button>
+      <button class="mood-btn" data-mood="sad" aria-pressed="false">
+        <span><span class="icon">◌</span> Sad</span>
+      </button>
+    </nav>
+
+    <section class="player-card" aria-label="Ambient music player">
+      <p class="player-label" id="playerLabel">Now playing</p>
+      <div class="player-wrap">
+        <iframe
+          id="player"
+          title="Mood music player"
+          src="https://www.youtube.com/embed/5qap5aO4i9A?rel=0&modestbranding=1&playsinline=1"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allowfullscreen
+          loading="lazy"
+        ></iframe>
+      </div>
+      <p class="now-playing" id="nowPlaying">Lofi Girl · beats to relax / study to</p>
+    </section>
+  </main>
+
+  <script>
+    const moods = {
+      focused: {
+        eyebrow: 'Deep work mode',
+        title: 'Lock In',
+        subtitle: 'Sharp grids. Cool blue light. Minimal noise. Everything else fades away.',
+        playerLabel: 'Focus stream',
+        nowPlaying: 'Lofi Girl · beats to relax / study to',
+        videoId: '5qap5aO4i9A'
+      },
+      chill: {
+        eyebrow: 'Soft & slow',
+        title: 'Drift',
+        subtitle: 'Rounded edges, pastel skies, and a gentle rhythm that asks nothing of you.',
+        playerLabel: 'Chill stream',
+        nowPlaying: 'Chillhop Radio · jazzy lofi hip hop beats',
+        videoId: '5yx6BWlEVcY'
+      },
+      hype: {
+        eyebrow: 'Full send',
+        title: 'Ignite',
+        subtitle: 'Neon heat. Bold angles. Turn it up until the pulse matches your ambition.',
+        playerLabel: 'Hype mix',
+        nowPlaying: 'Gym phonk · aggressive workout motivation',
+        videoId: 'qkruWaHG5ZM'
+      },
+      sad: {
+        eyebrow: 'Quiet hours',
+        title: 'Melancholy',
+        subtitle: 'Grey rain on glass. A slow ache in beautiful minor keys. Let it wash over you.',
+        playerLabel: 'Melancholy mix',
+        nowPlaying: 'Melancholic sad piano · late-night atmosphere',
+        videoId: 'HP-LqemO6dg'
+      }
+    };
+
+    function buildEmbedUrl(videoId) {
+      const params = new URLSearchParams({
+        rel: '0',
+        modestbranding: '1',
+        playsinline: '1'
+      });
+
+      if (location.protocol.startsWith('http')) {
+        params.set('origin', location.origin);
+      }
+
+      return `https://www.youtube.com/embed/${videoId}?${params.toString()}`;
+    }
+
+    const body = document.body;
+    const buttons = document.querySelectorAll('.mood-btn');
+    const player = document.getElementById('player');
+    const eyebrow = document.getElementById('eyebrow');
+    const title = document.getElementById('title');
+    const subtitle = document.getElementById('subtitle');
+    const playerLabel = document.getElementById('playerLabel');
+    const nowPlaying = document.getElementById('nowPlaying');
+    const rainContainer = document.getElementById('rain');
+
+    function buildRain() {
+      const fragment = document.createDocumentFragment();
+      for (let i = 0; i < 80; i++) {
+        const drop = document.createElement('span');
+        drop.style.left = Math.random() * 100 + '%';
+        drop.style.animationDuration = 0.6 + Math.random() * 0.9 + 's';
+        drop.style.animationDelay = Math.random() * 2 + 's';
+        drop.style.opacity = 0.2 + Math.random() * 0.5;
+        fragment.appendChild(drop);
+      }
+      rainContainer.appendChild(fragment);
+    }
+
+    function setMood(mood) {
+      const config = moods[mood];
+      if (!config) return;
+
+      body.dataset.mood = mood;
+
+      buttons.forEach(btn => {
+        const isActive = btn.dataset.mood === mood;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', isActive);
+      });
+
+      eyebrow.textContent = config.eyebrow;
+      title.textContent = config.title;
+      subtitle.textContent = config.subtitle;
+      playerLabel.textContent = config.playerLabel;
+      nowPlaying.textContent = config.nowPlaying;
+
+      player.classList.add('loading');
+      player.src = buildEmbedUrl(config.videoId);
+
+      player.addEventListener('load', () => {
+        player.classList.remove('loading');
+      }, { once: true });
+    }
+
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => setMood(btn.dataset.mood));
+    });
+
+    buildRain();
+  </script>
+</body>
+</html>
